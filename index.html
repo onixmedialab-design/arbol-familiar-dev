@@ -1,0 +1,32 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Archivo familiar</title>
+<style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 30% 20%,#26574c,#102d29);color:#fff7e6;font:17px/1.55 system-ui}main{max-width:430px;padding:32px}h1{font:normal clamp(40px,7vw,65px)/1.07 Georgia;letter-spacing:-.04em;margin:20px 0}small{color:#f3c58e;letter-spacing:.18em}input,button{box-sizing:border-box;font:inherit;border:0;border-radius:12px;padding:14px 18px;width:100%;margin:6px 0}button{background:#efc393;color:#173b33;cursor:pointer}p{color:#cedfd6}</style>
+<main><small>ACCESO FAMILIAR</small><h1>Árbol genealógico</h1><p id="message" role="status">Abrí el enlace completo que te compartió Iván para ver el árbol.</p><form hidden><input type="password" aria-label="Clave de acceso" placeholder="Clave de acceso" required autocomplete="current-password"><button>Abrir el árbol</button></form></main>
+<script>
+const form=document.querySelector("form");
+const message=document.querySelector("#message");
+const decode=value=>Uint8Array.from(atob(value.replaceAll("-","+").replaceAll("_","/")), c=>c.charCodeAt(0));
+async function unlock(secret){
+  form.hidden=true;
+  message.textContent="Abriendo el archivo…";
+  try{
+    const response=await fetch("./archivo.bin",{cache:"no-store"});
+    if(!response.ok)throw Error("red");
+    const file=new Uint8Array(await response.arrayBuffer());
+    const key=await crypto.subtle.importKey("raw",decode(secret),"AES-GCM",false,["decrypt"]);
+    const content=await crypto.subtle.decrypt({name:"AES-GCM",iv:file.slice(0,12)},key,file.slice(12));
+    try{sessionStorage.setItem("family-link",secret)}catch{}
+    if(location.hash.startsWith("#clave="))history.replaceState(null,"",location.pathname);
+    document.open();
+    document.write(new TextDecoder().decode(content));
+    document.close();
+  }catch(error){
+    form.hidden=true;
+    message.textContent=error.message==="red"||error.name==="TypeError"?"No se pudo cargar el archivo. Volvé a intentarlo.":"Pedile a Iván el enlace completo y volvé a abrirlo.";
+  }
+}
+form.onsubmit=e=>{e.preventDefault();unlock(form.querySelector("input").value.trim())};
+const token=new URLSearchParams(location.hash.slice(1)).get("clave");
+let access=token;
+if(!access&&performance.getEntriesByType("navigation")[0]?.type==="reload"){try{access=sessionStorage.getItem("family-link")}catch{}}
+if(access)unlock(access);
+</script></html>
